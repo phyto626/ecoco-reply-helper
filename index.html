@@ -205,6 +205,7 @@ body {
 #searchClear.visible { display: flex; }
 .search-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
 .chip {
+  display: inline-flex; align-items: center;
   height: 28px; padding: 0 14px;
   border-radius: 99px;
   background: rgba(6,14,159,.06);
@@ -791,6 +792,7 @@ mark { background: var(--yellow); color: var(--blue); border-radius: 2px; paddin
   opacity: 0; pointer-events: none; z-index: 999;
   white-space: nowrap;
 }
+#toast.show { opacity: 1; transform: translateX(-50%); }
 #toast.error { background: #b91c1c; }
 
 /* ══ EDIT MODE 開關（頂部列）══ */
@@ -1143,6 +1145,82 @@ body.edit-mode .story-manage-actions { display: flex; }
   font-family: 'Noto Sans TC', sans-serif;
 }
 .tag-add-inline-btn:hover { background: var(--blue-dark); }
+
+/* ══ 窄版：並排畫面、手機、Chrome 側邊欄 ══ */
+.panel-only, .panel-note, .recent-use { display: none; }
+
+@media (max-width: 800px) {
+  /* 左側選單移到底部，把寬度讓給內容 */
+  #sidebar {
+    top: auto; right: 0; width: auto; min-height: 0;
+    flex-direction: row; padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
+  }
+  .sidebar-brand, .sidebar-section-label, .sidebar-badge { display: none; }
+  .sidebar-nav { display: flex; flex: 4; padding: 0; }
+  .sidebar-footer { flex: 1; padding: 0; border: none; }
+  .sidebar-item {
+    flex: 1; flex-direction: column; justify-content: center; gap: 1px;
+    height: 48px; padding: 0; margin: 0;
+    font-size: 11px; line-height: 1.3; color: rgba(255,255,255,.78); text-decoration: none;
+  }
+  #main { margin-left: 0; padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  #topbar { padding: 0 16px; gap: 10px; }
+  .topbar-version { display: none; }
+  .search-wrap { padding: 12px 16px; }
+  #content, .ai-body, .story-body-wrap, .admin-body { padding: 16px; }
+  #announcements-wrap { padding: 16px 16px 0; }
+  body.searching #announcements-wrap { display: none !important; } /* 蓋過 JS 寫的行內樣式，讓搜尋結果留在最上面 */
+  .ai-header, .story-header, .admin-header { padding: 16px; }
+  .ai-header-title, .story-header-title, .admin-header-title { font-size: 18px; }
+  #replyFab { bottom: calc(72px + env(safe-area-inset-bottom)); right: 16px; }
+  #toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+
+@media (max-width: 520px) {
+  .topbar-count { display: none; }
+  .cat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cat-card { padding: 14px; }
+  .cat-header { padding: 14px 16px; gap: 12px; }
+  .cat-header-emoji { width: 40px; height: 40px; font-size: 20px; }
+  .cat-header-name { font-size: 15px; }
+  .search-group-body { padding: 0 8px 8px; }
+
+  /* 範本列改成兩層：標題＋按鈕，下面是兩行預覽 */
+  .reply-row { flex-wrap: wrap; padding: 8px 10px 10px; row-gap: 4px; }
+  .reply-card-tag { flex: 1; min-width: 0; background: none; padding: 0; font-size: 12px; white-space: normal; }
+  .reply-row-actions { gap: 2px; }
+  .reply-preview {
+    order: 3; flex: 1 0 100%;
+    white-space: normal; line-height: 1.6;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  }
+  .reply-card.expanded .reply-preview { display: none; }
+  .reply-expand-body { padding: 0 10px 12px; }
+  .inline-edit-actions { flex-wrap: wrap; }
+  .inline-edit-hint { flex: 1 0 100%; }
+
+  #toast {
+    left: 16px; right: 16px; transform: translateY(8px);
+    white-space: normal; text-align: center; border-radius: var(--radius);
+  }
+  #toast.show { transform: none; }
+  body.panel .recent-use { order: 2; flex: 1 0 100%; }
+}
+
+/* ══ Chrome 側邊欄模式（只有擴充功能嵌入時才會加上 body.panel）══ */
+body.panel .panel-only { display: flex; }
+body.panel #topbar, body.panel .ai-header, body.panel .sidebar-footer, body.panel .pin-btn,
+body.panel .sidebar-item:is([data-tab="status"], [data-tab="stories"]) { display: none; }
+body.panel .search-wrap { position: sticky; top: 0; z-index: 30; padding: 10px 12px; }
+body.panel :is(#content, .ai-body) { padding: 12px; }
+body.panel .cat-card { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+body.panel .cat-card-emoji { font-size: 18px; margin: 0; }
+body.panel .cat-card-name { font-size: 12px; margin: 0; }
+body.panel :is(.cat-card-desc, .cat-card-footer) { display: none; }
+body.panel .reply-preview { -webkit-line-clamp: 3; }
+body.panel .copy-btn { min-height: 36px; }
+body.panel .recent-use { display: block; font-size: 11px; font-weight: 700; color: #B83A00; }
+body.panel .panel-note { display: block; margin: 0 0 8px; font-size: 12px; line-height: 1.6; color: #B83A00; }
 </style>
 </head>
 <body>
@@ -1182,6 +1260,10 @@ body.edit-mode .story-manage-actions { display: flex; }
       社群故事
       <span class="sidebar-badge">NEW</span>
     </button>
+    <a class="sidebar-item panel-only" href="./" target="_blank" rel="noopener">
+      <span class="material-symbols-outlined">open_in_new</span>
+      完整平台
+    </a>
   </nav>
 
   <div class="sidebar-footer">
@@ -1573,6 +1655,52 @@ const SHEETS_API = 'https://script.google.com/macros/s/AKfycbwzfJECt4mCgIlMxLLGV
 const DEFAULT_LOOKER_URL = 'https://100.ecocogroup.com/stores';
 
 // ══════════════════════════════════════
+// CHROME 側邊欄模式（extension/ 嵌入這個網頁時啟用）
+// 網頁負責找範本，擴充功能負責把文字填進 FB 的回覆框
+// ══════════════════════════════════════
+const PANEL_HOST = location.ancestorOrigins?.[0] || '';
+const PANEL = parent !== window && PANEL_HOST.startsWith('chrome-extension://');
+document.body.classList.toggle('panel', PANEL);
+
+const fillWaiting = new Map();
+let fillSeq = 0;
+function fillInPage(text) {
+  return new Promise(resolve => {
+    const id = ++fillSeq;
+    fillWaiting.set(id, resolve);
+    setTimeout(() => { fillWaiting.delete(id); resolve({ status: 'failed' }); }, 5000);
+    parent.postMessage({ type: 'fill', id, text }, PANEL_HOST);
+  });
+}
+
+if (PANEL) window.addEventListener('message', e => {
+  if (e.source !== parent || e.origin !== PANEL_HOST) return;
+  const { type, id, text, status, label } = e.data || {};
+  if (type === 'search') navigate({ q: String(text).trim() }, { replace: !!current.route.q });
+  if (type === 'filled') { fillWaiting.get(id)?.({ status, label }); fillWaiting.delete(id); }
+});
+
+// 負面意見每則狀況不同，側邊欄只提供複製，不直接填入
+function isSensitiveCat(cat) { return !!cat && /負面|抱怨/.test(cat.name); }
+
+// 記下最近用過的範本，避免同一篇貼文出現一模一樣的回覆
+const RECENT_USE_MS = 60 * 60 * 1000;
+function recentUses() {
+  try { return JSON.parse(localStorage.getItem('recentUses')) || {}; } catch(e) { return {}; }
+}
+function markUsed(id) {
+  const now = Date.now();
+  const kept = Object.entries(recentUses()).filter(([, t]) => now - t < RECENT_USE_MS);
+  localStorage.setItem('recentUses', JSON.stringify({ ...Object.fromEntries(kept), [id]: now }));
+}
+function recentUseText(id) {
+  const ago = Date.now() - (recentUses()[id] ?? -Infinity);
+  if (ago >= RECENT_USE_MS) return '';
+  const min = Math.floor(ago / 60000);
+  return (min ? min + ' 分鐘前' : '剛剛') + '用過，同一篇貼文請換個說法';
+}
+
+// ══════════════════════════════════════
 // FETCH (replaces JSONP to bypass GitHub Pages CSP)
 // ══════════════════════════════════════
 function fetchData(url) {
@@ -1726,6 +1854,7 @@ window.addEventListener('popstate', e => {
 
 function applyRoute() {
   const { route } = current;
+  document.body.classList.toggle('searching', !!route.q);
   showTab(route.tab);
   if (route.tab === 'replies') {
     lastRepliesRoute = route;
@@ -1846,7 +1975,7 @@ window.addEventListener('beforeunload', e => {
 // ══════════════════════════════════════
 // 編輯模式（預設關閉，記住每個人的選擇）
 // ══════════════════════════════════════
-let editModeUnlocked = localStorage.getItem('editMode') === '1';
+let editModeUnlocked = !PANEL && localStorage.getItem('editMode') === '1'; // 側邊欄只用來回覆，不提供編輯
 
 function updateEditUI() {
   document.body.classList.toggle('edit-mode', editModeUnlocked);
@@ -2073,6 +2202,10 @@ function catCardHTML(cat, i) {
 // ══════════════════════════════════════
 // CATEGORY VIEW
 // ══════════════════════════════════════
+function sensitiveNote(cat) {
+  return isSensitiveCat(cat) ? '<div class="panel-note">負面留言請先依狀況調整內容，所以這裡只提供複製</div>' : '';
+}
+
 function renderCategory(catId) {
   const cat = CATEGORIES.find(c => c.id === catId);
   if (!cat) return;
@@ -2088,6 +2221,7 @@ function renderCategory(catId) {
       </div>
       <span class="cat-header-badge">${cat.replies.length} 則</span>
     </div>
+    ${sensitiveNote(cat)}
     <div class="reply-list">
       ${cat.replies.map((r, i) => replyCardHTML(r, '', i)).join('')}
     </div>`;
@@ -2113,6 +2247,8 @@ function replyCardHTML(r, q, i, showPin = true) {
     <button class="${pinClass}" onclick="togglePin(event,'${esc(r.id)}')" title="${isPinned ? '取消釘選' : '釘選'}">
       <span class="material-symbols-outlined">push_pin</span>
     </button>` : '';
+  const canFill = PANEL && !isSensitiveCat(findReplyById(r.id)?.cat);
+  const recent = PANEL ? recentUseText(r.id) : '';
   // 摺疊列預覽文字（搜尋時高亮關鍵字）
   const preview = q
     ? hl(previewText(r.body), q)
@@ -2125,8 +2261,8 @@ function replyCardHTML(r, q, i, showPin = true) {
       <span class="reply-preview">${preview}</span>
       <div class="reply-row-actions" onclick="event.stopPropagation()">
         ${pinBtn}
-        <button class="copy-btn" data-body="${esc(r.body)}" onclick="copyReply(this)">
-          <span class="material-symbols-outlined">content_copy</span>複製
+        <button class="copy-btn" data-body="${esc(r.body)}" ${canFill ? 'data-fill' : ''} onclick="copyReply(this)">
+          ${canFill ? '<span class="material-symbols-outlined">input</span>填入' : '<span class="material-symbols-outlined">content_copy</span>複製'}
         </button>
         <!-- Phase 2: 編輯按鈕（editMode 才顯示）-->
         <button class="card-edit-btn" onclick="enterInlineEdit(event, this.closest('.reply-card'))" title="原地編輯">
@@ -2136,6 +2272,7 @@ function replyCardHTML(r, q, i, showPin = true) {
           <span class="material-symbols-outlined">expand_more</span>
         </button>
       </div>
+      ${recent ? `<span class="recent-use">${recent}</span>` : ''}
     </div>
     <!-- 展開區：完整內文（唯讀）-->
     <div class="reply-expand-body">
@@ -2173,8 +2310,15 @@ function toggleExpand(card) {
   card.classList.toggle('expanded');
 }
 
+// 剛從 FB 頁面點進側邊欄時，焦點會晚一點才到；沒有焦點時瀏覽器會拒絕寫入剪貼簿
+async function waitForFocus() {
+  window.focus();
+  for (let i = 0; i < 40 && !document.hasFocus(); i++) await new Promise(r => setTimeout(r, 25));
+}
+
 // 回傳是否真的複製成功
 async function copyText(text) {
+  if (!document.hasFocus()) await waitForFocus();
   try {
     await navigator.clipboard.writeText(text);
     return true;
@@ -2188,11 +2332,11 @@ async function copyText(text) {
   return ok;
 }
 
-function flashCopied(btn) {
+function flashCopied(btn, label = '已複製') {
   if (!btn._label) btn._label = btn.innerHTML;
   clearTimeout(btn._timer);
   btn.classList.add('copied');
-  btn.innerHTML = '<span class="material-symbols-outlined" style="font-variation-settings:\'FILL\' 1">check_circle</span>已複製';
+  btn.innerHTML = '<span class="material-symbols-outlined" style="font-variation-settings:\'FILL\' 1">check_circle</span>' + label;
   btn._timer = setTimeout(() => {
     btn.classList.remove('copied');
     btn.innerHTML = btn._label;
@@ -2207,8 +2351,33 @@ function selectForManualCopy(el) {
   showToast(`⚠️ 無法自動複製，已選取全文，請按 ${key}`, true);
 }
 
+// 側邊欄的「填入」：先放進剪貼簿再填，填不進去時仍可直接貼上
+async function fillReply(btn) {
+  const text = btn.dataset.body;
+  const copied = await copyText(text);
+  const { status, label } = await fillInPage(text);
+  if (status === 'filled') {
+    flashCopied(btn, '已填入');
+    showToast(`已填入${label ? `「${label}」` : '回覆框'}，確認後點回覆框送出`);
+    return true;
+  }
+  if (!copied) return false;
+  flashCopied(btn);
+  showToast({
+    'no-editor': '已複製。請點一下 FB 的回覆框，再按一次「填入」或直接貼上',
+    'occupied': '回覆框裡已經有一則範本，沒有再填。這則已複製，可清空後貼上',
+    'not-facebook': '已複製。目前的分頁不是 Facebook，切過去後可以直接貼上',
+  }[status] || '已複製，但這次無法自動填入，請在回覆框直接貼上');
+  return true;
+}
+
 async function copyReply(btn) {
-  if (await copyText(btn.dataset.body)) { flashCopied(btn); return; }
+  const fill = 'fill' in btn.dataset;
+  if (fill ? await fillReply(btn) : await copyText(btn.dataset.body)) {
+    if (!fill) flashCopied(btn);
+    if (PANEL) markUsed(btn.closest('.reply-card').dataset.replyId);
+    return;
+  }
   const card = btn.closest('.reply-card');
   if (card.classList.contains('editing')) { showToast('⚠️ 複製失敗，請先儲存或取消編輯再試', true); return; }
   card.classList.add('expanded');
@@ -2216,8 +2385,9 @@ async function copyReply(btn) {
 }
 
 async function draftCopyReply(btn) {
-  if (await copyText(btn.dataset.body)) flashCopied(btn);
-  else selectForManualCopy(btn.closest('.ai-draft-card').querySelector('.ai-draft-body'));
+  if ('fill' in btn.dataset) { if (await fillReply(btn)) return; }
+  else if (await copyText(btn.dataset.body)) { flashCopied(btn); return; }
+  selectForManualCopy(btn.closest('.ai-draft-card').querySelector('.ai-draft-body'));
 }
 
 // ══════════════════════════════════════
@@ -2378,6 +2548,7 @@ function renderSearch(query) {
           <span class="material-symbols-outlined search-group-arrow">expand_more</span>
         </button>
         <div class="search-group-body reply-list">
+          ${sensitiveNote(cat)}
           ${replies.map((r, i) => replyCardHTML(r, terms, i)).join('')}
         </div>
       </div>`).join('')}
@@ -2441,6 +2612,7 @@ async function classifyMessage() {
 
     const repliesEl = document.getElementById('aiReplies');
     const labelEl = document.getElementById('aiRepliesLabel');
+    const draftFill = PANEL && !!cat && !isSensitiveCat(cat);
 
     if (data.generated_reply && data.replies && data.replies.length > 0) {
       labelEl.textContent = '推薦回覆範本';
@@ -2450,8 +2622,8 @@ async function classifyMessage() {
           <div class="ai-draft-note">請確認內容後再使用</div>
           <div class="ai-draft-body">${esc(data.generated_reply)}</div>
           <div class="ai-draft-footer">
-            <button class="draft-copy-btn" data-body="${esc(data.generated_reply)}" onclick="draftCopyReply(this)">
-              <span class="material-symbols-outlined" style="font-size:14px">content_copy</span>複製草稿
+            <button class="draft-copy-btn" data-body="${esc(data.generated_reply)}" ${draftFill ? 'data-fill' : ''} onclick="draftCopyReply(this)">
+              <span class="material-symbols-outlined" style="font-size:14px">${draftFill ? 'input' : 'content_copy'}</span>${draftFill ? '填入草稿' : '複製草稿'}
             </button>
           </div>
         </div>`;
@@ -2466,8 +2638,8 @@ async function classifyMessage() {
           <div class="ai-draft-note">請確認內容後再使用</div>
           <div class="ai-draft-body">${esc(data.generated_reply)}</div>
           <div class="ai-draft-footer">
-            <button class="draft-copy-btn" data-body="${esc(data.generated_reply)}" onclick="draftCopyReply(this)">
-              <span class="material-symbols-outlined" style="font-size:14px">content_copy</span>複製草稿
+            <button class="draft-copy-btn" data-body="${esc(data.generated_reply)}" ${draftFill ? 'data-fill' : ''} onclick="draftCopyReply(this)">
+              <span class="material-symbols-outlined" style="font-size:14px">${draftFill ? 'input' : 'content_copy'}</span>${draftFill ? '填入草稿' : '複製草稿'}
             </button>
           </div>
         </div>`;
@@ -3182,14 +3354,11 @@ let toastTimer;
 function showToast(msg, isError = false) {
   const el = document.getElementById('toast');
   el.textContent = msg;
-  el.className = isError ? 'error' : '';
-  el.style.opacity = '1';
-  el.style.transform = 'translateX(-50%) translateY(0)';
+  el.className = isError ? 'show error' : 'show';
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
-    el.style.opacity = '0';
-    el.style.transform = 'translateX(-50%) translateY(8px)';
-  }, isError ? 5000 : 2500); // 錯誤訊息需要時間讀完並處理
+    el.classList.remove('show');
+  }, isError || msg.length > 24 ? 5000 : 2500); // 錯誤與較長的說明需要時間讀完
 }
 
 // ══════════════════════════════════════
@@ -3197,7 +3366,8 @@ function showToast(msg, isError = false) {
 // ══════════════════════════════════════
 initRouter();
 loadData();
-initLookerUrl();
+if (PANEL) parent.postMessage({ type: 'ready' }, PANEL_HOST);
+else initLookerUrl();
 </script>
 </body>
 </html>

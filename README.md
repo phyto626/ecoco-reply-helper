@@ -18,6 +18,10 @@ ECOCO 客服團隊專用的社群回覆工具，讓客服人員能在幾秒內�
 - **自動分類**：客服人員只需貼上用戶的客訴或留言，AI 會自動分析語意並推薦最符合的問題類別。
 - **推薦回覆與草稿生成**：AI 除了列出推薦的範本外，針對特殊問題也支援自動生成專屬回覆草稿，確認後可一鍵複製。
 
+### Chrome 側邊欄：不用離開 Facebook 就能回覆
+- 在 FB 選取留言 → 按右鍵選「用 ECOCO 找回覆」→ 在側邊欄按「填入」。只填文字，不會自動送出。
+- 安裝與使用方式見 [extension/README.md](extension/README.md)。
+
 ### 3. 📊 機台狀態查詢
 - 點擊側邊欄「機台狀態」會另開新分頁，前往 ECOCO 機台狀態查詢系統（需登入帳號）。
 - 查詢網址：`https://100.ecocogroup.com/stores`
@@ -35,6 +39,7 @@ ECOCO 客服團隊專用的社群回覆工具，讓客服人員能在幾秒內�
 repo 根目錄/
 ├── index.html          ← 主程式（單頁應用，包含所有版面與邏輯）
 ├── SHEETS_SETUP.md     ← Google Sheets CMS 部署完整教學文件
+├── extension/          ← Chrome 側邊欄擴充功能（嵌入 index.html，範本與平台共用）
 ├── data/
 │   ├── replies.json    ← 本機初始回覆資料範例 (供未串接 API 時參考)
 │   └── messages.json   ← 模擬留言資料
