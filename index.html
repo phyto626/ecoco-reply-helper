@@ -37,8 +37,9 @@
 
 /* ══ Reset ══ */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { height: 100%; }
+html { height: 100%; }
 body {
+  min-height: 100%;
   font-family: 'Noto Sans TC', sans-serif;
   background: var(--bg);
   color: var(--text);
@@ -102,7 +103,10 @@ body {
   color: rgba(255,255,255,.55);
   cursor: pointer; user-select: none;
   margin-bottom: 2px;
+  width: 100%; border: none; background: none;
+  font-family: inherit; text-align: left;
 }
+.sidebar-item:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .sidebar-item .material-symbols-outlined { font-size: 18px; flex-shrink: 0; }
 .sidebar-item:hover { background: rgba(255,255,255,.08); color: rgba(255,255,255,.9); }
 .sidebar-item.active {
@@ -115,8 +119,6 @@ body {
   padding: 10px 10px 16px;
   border-top: 1px solid rgba(255,255,255,.08);
 }
-.sidebar-footer .sidebar-item { color: rgba(255,255,255,.25); }
-.sidebar-footer .sidebar-item:hover { color: rgba(255,255,255,.6); background: rgba(255,255,255,.06); }
 
 .sidebar-badge {
   margin-left: auto;
@@ -131,6 +133,7 @@ body {
 #main {
   margin-left: var(--sidebar-w);
   flex: 1;
+  min-width: 0; /* 長預覽文字在欄內截斷，不把版面撐寬 */
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -155,6 +158,7 @@ body {
   padding: 2px 10px; border-radius: 20px;
   letter-spacing: .02em;
 }
+.topbar-count:empty { display: none; }
 .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .topbar-version {
   font-size: 10px; font-weight: 700;
@@ -213,6 +217,8 @@ body {
 
 /* ══ CONTENT AREA ══ */
 #content { flex: 1; padding: 28px; }
+/* 預留空間，讓最後一列的按鈕不會被浮動新增鈕蓋住 */
+body.edit-mode #content { padding-bottom: 104px; }
 
 /* ══ SECTION HEADER ══ */
 .section-head {
@@ -375,6 +381,7 @@ mark { background: var(--yellow); color: var(--blue); border-radius: 2px; paddin
   font-family: 'Noto Sans TC', sans-serif;
   cursor: pointer; letter-spacing: .02em;
   min-height: 32px;
+  min-width: 82px; justify-content: center; /* 「複製」與「已複製」同寬，按鈕不跳動 */
 }
 .copy-btn .material-symbols-outlined { font-size: 13px; }
 .copy-btn:hover { background: var(--blue-dark); }
@@ -472,8 +479,20 @@ mark { background: var(--yellow); color: var(--blue); border-radius: 2px; paddin
 .search-group-arrow { font-size: 16px; color: var(--text-light); transition: transform .2s; }
 .search-group.open .search-group-arrow { transform: rotate(180deg); }
 .search-group-body { display: none; padding: 0 12px 12px; }
-.search-group.open .search-group-body { display: block; }
-
+.search-group.open .search-group-body { display: flex; }
+/* 邊打字邊更新結果時不重播進場動畫，避免閃爍 */
+.search-results .fade-up { animation: none; }
+.search-note { font-size: 12px; color: var(--text-mute); margin-bottom: 10px; }
+.search-ai-btn {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; min-height: 44px; margin-top: 4px;
+  background: none; color: var(--blue);
+  border: 1.5px dashed rgba(6,14,159,.25); border-radius: var(--radius);
+  font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+}
+.search-ai-btn:hover { background: rgba(6,14,159,.05); border-color: var(--blue); }
+.search-ai-btn .material-symbols-outlined { font-size: 16px; }
+.loading-wrap .search-ai-btn { width: auto; padding: 0 20px; }
 
 
 /* ══ LOADING / EMPTY ══ */
@@ -749,6 +768,7 @@ mark { background: var(--yellow); color: var(--blue); border-radius: 2px; paddin
 .btn-cancel { padding: 7px 16px; border-radius: 8px; background: none; border: 1.5px solid var(--border); color: var(--text-mute); font-size: 11px; font-weight: 600; cursor: pointer; font-family: 'Noto Sans TC', sans-serif; }
 .btn-cancel:hover { background: var(--bg); }
 .btn-save { display: flex; align-items: center; gap: 5px; padding: 7px 18px; border-radius: 8px; background: var(--blue); color: #fff; border: none; font-size: 11px; font-weight: 700; cursor: pointer; font-family: 'Noto Sans TC', sans-serif; }
+.btn-save:disabled { opacity: .6; cursor: not-allowed; }
 .btn-save .material-symbols-outlined { font-size: 14px; }
 .btn-save:hover { background: var(--blue-dark); }
 
@@ -773,28 +793,28 @@ mark { background: var(--yellow); color: var(--blue); border-radius: 2px; paddin
 }
 #toast.error { background: #b91c1c; }
 
-/* ══ EDIT MODE BANNER (Phase 2) ══ */
-#editModeBanner {
-  background: var(--orange);
-  color: #fff;
-  padding: 7px 28px;
-  font-size: 11px; font-weight: 700;
+/* ══ EDIT MODE 開關（頂部列）══ */
+.edit-toggle {
   display: none; align-items: center; gap: 8px;
-  letter-spacing: .02em;
-  position: sticky; top: var(--topbar-h); z-index: 39;
-  box-shadow: 0 2px 8px rgba(255,80,0,.2);
+  height: 36px; padding: 0 10px; border-radius: 8px;
+  background: none; border: none; cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: 700; color: var(--text-mute);
 }
-#editModeBanner.visible { display: flex; }
-#editModeBanner .material-symbols-outlined { font-size: 15px; }
-#editModeBannerClose {
-  margin-left: auto;
-  background: rgba(255,255,255,.2);
-  border: none; border-radius: 6px;
-  color: #fff; font-size: 11px; font-weight: 700;
-  padding: 3px 10px; cursor: pointer;
-  font-family: 'Noto Sans TC', sans-serif;
+.edit-toggle.visible { display: flex; }
+.edit-toggle:hover { background: var(--bg); }
+.edit-toggle:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.edit-toggle-track {
+  width: 36px; height: 20px; border-radius: 99px;
+  background: var(--text-light); position: relative; flex-shrink: 0;
 }
-#editModeBannerClose:hover { background: rgba(255,255,255,.3); }
+.edit-toggle-track::after {
+  content: ''; position: absolute; left: 2px; top: 2px;
+  width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  transition: transform .18s ease;
+}
+.edit-toggle[aria-checked="true"] { color: var(--text); }
+.edit-toggle[aria-checked="true"] .edit-toggle-track { background: var(--orange); }
+.edit-toggle[aria-checked="true"] .edit-toggle-track::after { transform: translateX(16px); }
 
 /* 編輯圖示按鈕（卡片右側，editMode 才顯示）*/
 .card-edit-btn {
@@ -931,15 +951,6 @@ body.edit-mode .card-edit-btn { display: flex; }
 .story-header-title { font-size: 24px; font-weight: 900; color: #fff; }
 .story-header-sub { font-size: 12px; color: rgba(255,255,255,.5); margin-top: 4px; }
 
-.story-unlock-bar {
-  background: var(--orange); color: #fff;
-  padding: 10px 28px;
-  font-size: 12px; font-weight: 700;
-  display: none; align-items: center; gap: 8px;
-}
-.story-unlock-bar.visible { display: flex; }
-.story-unlock-bar .material-symbols-outlined { font-size: 16px; }
-
 .story-body-wrap { padding: 20px 28px; }
 
 .story-toolbar { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
@@ -964,7 +975,7 @@ body.edit-mode .card-edit-btn { display: flex; }
   font-size: 11px; font-weight: 700; cursor: pointer;
   font-family: 'Noto Sans TC', sans-serif; white-space: nowrap;
 }
-.story-add-btn.visible { display: flex; }
+body.edit-mode .story-add-btn { display: flex; }
 .story-add-btn .material-symbols-outlined { font-size: 16px; }
 .story-add-btn:hover { background: var(--orange-lt); }
 
@@ -1080,7 +1091,7 @@ body.edit-mode .card-edit-btn { display: flex; }
 .story-meta { font-size: 10px; color: var(--text-light); display: flex; align-items: center; gap: 6px; }
 .story-card-actions { display: flex; gap: 6px; align-items: center; }
 .story-manage-actions { display: none; gap: 4px; }
-.story-manage-actions.visible { display: flex; }
+body.edit-mode .story-manage-actions { display: flex; }
 
 .story-copy-btn {
   display: flex; align-items: center; gap: 6px;
@@ -1153,31 +1164,31 @@ body.edit-mode .card-edit-btn { display: flex; }
 
   <div class="sidebar-section-label">主要功能</div>
   <nav class="sidebar-nav">
-    <div class="sidebar-item active" onclick="switchTab('replies')" ondblclick="toggleEditMode()" data-tab="replies" title="雙擊解鎖編輯模式">
+    <button class="sidebar-item active" onclick="openTab('replies')" data-tab="replies">
       <span class="material-symbols-outlined">chat_bubble</span>
       回覆範本
-    </div>
-    <div class="sidebar-item" onclick="window.open(DEFAULT_LOOKER_URL,'_blank')" data-tab="status">
+    </button>
+    <button class="sidebar-item" onclick="window.open(DEFAULT_LOOKER_URL,'_blank')" data-tab="status">
       <span class="material-symbols-outlined">bar_chart</span>
       機台狀態
-    </div>
-    <div class="sidebar-item" onclick="switchTab('ai')" data-tab="ai">
+    </button>
+    <button class="sidebar-item" onclick="openTab('ai')" data-tab="ai">
       <span class="material-symbols-outlined">smart_toy</span>
       AI 助手
       <span class="sidebar-badge">NEW</span>
-    </div>
-    <div class="sidebar-item" onclick="switchTab('stories')" data-tab="stories" ondblclick="enterStoryManage()" title="雙擊解鎖管理模式">
+    </button>
+    <button class="sidebar-item" onclick="openTab('stories')" data-tab="stories">
       <span class="material-symbols-outlined">auto_stories</span>
       社群故事
       <span class="sidebar-badge">NEW</span>
-    </div>
+    </button>
   </nav>
 
   <div class="sidebar-footer">
-    <div class="sidebar-item" ondblclick="enterAdmin()" id="adminSideItem" title="雙擊進入後台">
+    <button class="sidebar-item" onclick="openTab('admin')" data-tab="admin">
       <span class="material-symbols-outlined">settings</span>
       管理後台
-    </div>
+    </button>
   </div>
 </aside>
 
@@ -1189,15 +1200,12 @@ body.edit-mode .card-edit-btn { display: flex; }
     <span class="topbar-title" id="topbarTitle">回覆範本</span>
     <span class="topbar-count" id="topbarCount"></span>
     <div class="topbar-right">
+      <button id="editToggle" class="edit-toggle" role="switch" aria-checked="false" aria-label="編輯模式"
+        onclick="toggleEditMode()" title="開啟後可新增、修改回覆範本與社群故事">
+        編輯模式<span class="edit-toggle-track"></span>
+      </button>
       <span class="topbar-version">v1.2</span>
     </div>
-  </div>
-
-  <!-- ── EDIT MODE BANNER (Phase 2) ── -->
-  <div id="editModeBanner">
-    <span class="material-symbols-outlined">edit_square</span>
-    ✏️ 編輯模式已解鎖 — 所有卡片右側顯示編輯按鈕
-    <button id="editModeBannerClose" onclick="toggleEditMode()">關閉編輯模式 ✕</button>
   </div>
 
   <!-- ── TAB: 回覆範本 ── -->
@@ -1206,7 +1214,7 @@ body.edit-mode .card-edit-btn { display: flex; }
     <div class="search-wrap">
       <div class="search-inner">
         <span class="material-symbols-outlined">search</span>
-        <input type="text" id="searchInput" placeholder="搜尋問題類別或回覆內容…" autocomplete="off">
+        <input type="text" id="searchInput" placeholder="輸入關鍵字，或直接貼上用戶留言…" autocomplete="off">
         <button id="searchClear" onclick="clearSearch()">✕</button>
       </div>
       <div class="search-chips">
@@ -1240,7 +1248,6 @@ body.edit-mode .card-edit-btn { display: flex; }
     <div class="looker-wrap">
       <div class="looker-frame-wrap">
         <iframe id="lookerFrame"
-          src="https://lookerstudio.google.com/embed/reporting/634f8f09-ecf7-4699-82c7-7c77a9ad78ea/page/p_myealqpprd"
           allowfullscreen
           sandbox="allow-storage-access-by-user-activation allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox"
           style="width:100%;height:680px;border:none;display:block"></iframe>
@@ -1310,10 +1317,6 @@ body.edit-mode .card-edit-btn { display: flex; }
       <div class="story-header-sub" id="storyCountSub">記錄用戶在各大平台分享的優質心得，作為貼文靈感</div>
     </div>
     
-    <div class="story-unlock-bar" id="storyUnlockBar">
-      <span class="material-symbols-outlined">edit_square</span>✏️ 故事管理模式已解鎖
-    </div>
-
     <div class="story-body-wrap">
       <div class="story-toolbar">
         <div class="story-search-wrap">
@@ -1398,11 +1401,11 @@ body.edit-mode .card-edit-btn { display: flex; }
 </button>
 
 <!-- ══ MODAL: 公告新增/編輯 ══ -->
-<div id="annModal" class="modal-overlay" onclick="if(event.target===this)closeAnnModal()">
+<div id="annModal" class="modal-overlay" onclick="if(event.target===this)requestClose('annModal')">
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="annModalTitle">新增公告</div>
-      <button class="modal-close" onclick="closeAnnModal()">✕</button>
+      <button class="modal-close" onclick="requestClose('annModal')">✕</button>
     </div>
     <div class="modal-body">
       <div class="form-field">
@@ -1415,7 +1418,7 @@ body.edit-mode .card-edit-btn { display: flex; }
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn-cancel" onclick="closeAnnModal()">取消</button>
+      <button class="btn-cancel" onclick="requestClose('annModal')">取消</button>
       <button class="btn-save" onclick="saveAnn()">
         <span class="material-symbols-outlined">save</span>儲存
       </button>
@@ -1424,11 +1427,11 @@ body.edit-mode .card-edit-btn { display: flex; }
 </div>
 
 <!-- ══ MODAL: 新增/編輯 ══ -->
-<div id="replyModal" class="modal-overlay" onclick="if(event.target===this)closeModal()">
+<div id="replyModal" class="modal-overlay" onclick="if(event.target===this)requestClose('replyModal')">
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="modalTitle">新增回覆</div>
-      <button class="modal-close" onclick="closeModal()">✕</button>
+      <button class="modal-close" onclick="requestClose('replyModal')">✕</button>
     </div>
     <div class="modal-body">
       <div class="form-field">
@@ -1446,8 +1449,8 @@ body.edit-mode .card-edit-btn { display: flex; }
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn-cancel" onclick="closeModal()">取消</button>
-      <button class="btn-save" onclick="saveReply()">
+      <button class="btn-cancel" onclick="requestClose('replyModal')">取消</button>
+      <button class="btn-save" id="replySaveBtn" onclick="saveReply()">
         <span class="material-symbols-outlined">save</span>儲存
       </button>
     </div>
@@ -1455,11 +1458,11 @@ body.edit-mode .card-edit-btn { display: flex; }
 </div>
 
 <!-- ══ MODAL: 社群故事新增/編輯 ══ -->
-<div id="storyModal" class="modal-overlay" onclick="if(event.target===this)closeStoryModal()">
+<div id="storyModal" class="modal-overlay" onclick="if(event.target===this)requestClose('storyModal')">
   <div class="modal">
     <div class="modal-head">
       <div class="modal-title" id="storyModalTitle">新增故事</div>
-      <button class="modal-close" onclick="closeStoryModal()">✕</button>
+      <button class="modal-close" onclick="requestClose('storyModal')">✕</button>
     </div>
     <div class="modal-body">
       <div style="display:flex;gap:12px">
@@ -1516,7 +1519,7 @@ body.edit-mode .card-edit-btn { display: flex; }
       </div>
     </div>
     <div class="modal-foot">
-      <button class="btn-cancel" onclick="closeStoryModal()">取消</button>
+      <button class="btn-cancel" onclick="requestClose('storyModal')">取消</button>
       <button class="btn-save" onclick="saveStory()">
         <span class="material-symbols-outlined">save</span>儲存
       </button>
@@ -1539,8 +1542,23 @@ body.edit-mode .card-edit-btn { display: flex; }
   </div>
 </div>
 
+<!-- ══ 未儲存提醒 ══ -->
+<div id="discardOverlay" class="modal-overlay" role="alertdialog" aria-modal="true" aria-labelledby="discardTitle" onclick="if(event.target===this)answerDiscard(false)">
+  <div class="modal" style="max-width:380px">
+    <div class="confirm-box">
+      <div class="confirm-icon">✏️</div>
+      <div class="confirm-title" id="discardTitle">內容還沒儲存</div>
+      <p class="confirm-desc">離開後，剛才輸入的內容會消失。</p>
+      <div class="confirm-actions">
+        <button class="btn-cancel" id="discardKeepBtn" onclick="answerDiscard(false)">繼續編輯</button>
+        <button class="btn-del" onclick="answerDiscard(true)">捨棄內容</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 <!-- ══ TOAST ══ -->
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <!-- ══ MATERIAL ICONS ══ -->
 <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
@@ -1568,6 +1586,8 @@ function fetchData(url) {
 // ══════════════════════════════════════
 // INIT
 // ══════════════════════════════════════
+let loadState = 'loading'; // loading | ready | error
+
 async function loadData() {
   showLoading();
   try {
@@ -1580,9 +1600,9 @@ async function loadData() {
       CATEGORIES = res.categories || [];
       ANNOUNCEMENTS = res.announcements || [];
     }
-    updateTopbarCount();
     renderAnnouncements();
   } catch(e) {
+    loadState = 'error';
     document.getElementById('app').innerHTML = `
       <div class="loading-wrap">
         <span class="material-symbols-outlined empty-icon">wifi_off</span>
@@ -1591,48 +1611,147 @@ async function loadData() {
       </div>`;
     return;
   }
-  renderHome();
+  loadState = 'ready';
+  applyRoute();
 }
 
 function showLoading() {
   document.getElementById('app').innerHTML = `<div class="loading-wrap"><div class="spinner"></div><div class="empty-text">載入回覆範本中…</div></div>`;
 }
 
+// 換報表網址時整個換掉 iframe：直接改 src 會多一筆瀏覽紀錄，讓「上一頁」第一下沒反應
+function setLookerFrame(url) {
+  const old = document.getElementById('lookerFrame');
+  const frame = old.cloneNode();
+  frame.src = url;
+  old.replaceWith(frame);
+}
+
 function initLookerUrl() {
   const saved = localStorage.getItem('lookerUrl') || DEFAULT_LOOKER_URL;
-  document.getElementById('lookerFrame').src = saved;
+  setLookerFrame(saved);
   const input = document.getElementById('lookerUrlInput');
   if (input) input.value = saved;
 }
 
-function updateTopbarCount() {
-  const el = document.getElementById('topbarCount');
-  if (!el) return;
-  const total = CATEGORIES.reduce((s, c) => s + c.replies.length, 0);
-  el.textContent = CATEGORIES.length + ' 個類別 · ' + total + ' 則範本';
+// ══════════════════════════════════════
+// ROUTER（上一頁／重新整理／分享類別連結）
+// route = { tab, catId, q }；搜尋中的 catId 代表清除搜尋後要回到哪個類別
+// ══════════════════════════════════════
+let current = { route: makeRoute(), i: 0 }; // i：在瀏覽紀錄中的位置，用來判斷前進或後退
+let lastRepliesRoute = makeRoute();
+let renderedKey = null;                     // #app 目前畫的是哪個畫面
+let activeTab = 'replies';
+let ignorePops = 0;
+
+function makeRoute(r) { return { tab: 'replies', catId: null, q: '', ...r }; }
+
+function routeKey(r) {
+  if (r.tab !== 'replies') return r.tab;
+  return r.q ? 'search:' + r.q : r.catId ? 'cat:' + r.catId : 'home';
 }
 
-// ══════════════════════════════════════
-// TAB
-// ══════════════════════════════════════
-let activeTab = 'replies';
+function routeUrl(r) {
+  const base = location.pathname + location.search;
+  if (r.tab !== 'replies') return base + '#/' + r.tab;
+  if (r.q) return base + '#/search'; // 搜尋字可能是用戶留言，不放進網址
+  return r.catId ? base + '#/cat/' + encodeURIComponent(r.catId) : base;
+}
 
-function switchTab(tabId) {
+function parseUrl() {
+  const [name, id] = location.hash.replace(/^#\/?/, '').split('/');
+  if (['ai', 'stories', 'admin'].includes(name)) return makeRoute({ tab: name });
+  if (name === 'cat' && id) {
+    try { return makeRoute({ catId: decodeURIComponent(id) }); } catch(e) { /* 網址格式錯誤，回首頁 */ }
+  }
+  return makeRoute();
+}
+
+function initRouter() {
+  const saved = history.state;
+  current = saved && saved.route ? saved : { route: parseUrl(), i: 0 };
+  history.replaceState(current, '', routeUrl(current.route));
+  applyRoute();
+}
+
+function openTab(tab) {
+  // 從其他分頁回來時保留原本看到的類別；已經在回覆分頁時再點一次則回首頁
+  if (tab === 'replies') navigate(activeTab === 'replies' ? {} : lastRepliesRoute);
+  else navigate({ tab });
+}
+
+function navigate(r, { replace = false } = {}) {
+  const route = makeRoute(r);
+  if (wouldLoseEdit(route)) {
+    askDiscard(() => commitRoute(route, replace), () => syncSearchInput(current.route.q));
+    return;
+  }
+  commitRoute(route, replace);
+}
+
+function commitRoute(route, replace) {
+  if (routeKey(route) === routeKey(current.route)) { window.scrollTo(0, 0); return; }
+  current = { route, i: replace ? current.i : current.i + 1 };
+  history[replace ? 'replaceState' : 'pushState'](current, '', routeUrl(route));
+  applyRoute();
+  if (!replace) window.scrollTo(0, 0);
+}
+
+window.addEventListener('popstate', e => {
+  if (ignorePops) { ignorePops--; return; }
+  let next = e.state;
+  if (!next || !next.route) { // 手動改網址
+    next = { route: parseUrl(), i: current.i + 1 };
+    history.replaceState(next, '', routeUrl(next.route));
+  }
+  const delta = next.i - current.i;
+  const go = n => { if (n) { ignorePops++; history.go(n); } };
+
+  // 有彈窗時，「上一頁」先關彈窗，不換頁
+  const modal = [...document.querySelectorAll('.modal-overlay.open')].pop();
+  if (modal) { go(-delta); requestClose(modal.id); return; }
+
+  if (wouldLoseEdit(next.route)) {
+    go(-delta);
+    askDiscard(() => { go(delta); current = next; applyRoute(); });
+    return;
+  }
+
+  // 清除搜尋會留下兩筆相同畫面的紀錄，直接跳過，避免按了沒反應
+  const same = routeKey(next.route) === routeKey(current.route);
+  current = next;
+  if (same && Math.abs(delta) === 1) { history.go(delta); return; }
+  applyRoute();
+});
+
+function applyRoute() {
+  const { route } = current;
+  showTab(route.tab);
+  if (route.tab === 'replies') {
+    lastRepliesRoute = route;
+    renderReplies(route);
+  }
+  updateTopbar();
+}
+
+function renderReplies(route) {
+  syncSearchInput(route.q);
+  if (loadState !== 'ready') return; // 載入中與載入失敗的畫面由 loadData 處理
+  const key = routeKey(route);
+  // 切到別的分頁再回來時，沿用畫面上編輯到一半的內容
+  if (key === renderedKey && hasUnsavedEdit(document.getElementById('app'))) return;
+  if (route.q) renderSearch(route.q);
+  else if (CATEGORIES.some(c => c.id === route.catId)) renderCategory(route.catId);
+  else renderHome();
+  renderedKey = key;
+}
+
+function showTab(tabId) {
   activeTab = tabId;
-  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
-  const panel = document.getElementById('tab-' + tabId);
-  if (panel) panel.classList.add('active');
-
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabId));
   document.querySelectorAll('.sidebar-item[data-tab]').forEach(b => {
     b.classList.toggle('active', b.dataset.tab === tabId);
   });
-
-  const titles = { replies:'回覆範本', status:'機台狀態', ai:'AI 助手', admin:'管理後台', stories:'社群故事' };
-  document.getElementById('topbarTitle').textContent = titles[tabId] || '';
-
-  const countEl = document.getElementById('topbarCount');
-  if (tabId !== 'replies') { countEl.textContent = ''; }
-  else { updateTopbarCount(); }
 
   if (tabId === 'admin') {
     renderAdminList();
@@ -1640,70 +1759,113 @@ function switchTab(tabId) {
     const input = document.getElementById('lookerUrlInput');
     if (input) input.value = localStorage.getItem('lookerUrl') || DEFAULT_LOOKER_URL;
   }
-  
-  if (tabId === 'stories') {
-    loadStories();
+  if (tabId === 'stories') loadStories();
+  updateEditUI();
+}
+
+function updateTopbar() {
+  const { tab, catId, q } = current.route;
+  const titles = { replies: '回覆範本', ai: 'AI 助手', admin: '管理後台', stories: '社群故事' };
+  let title = titles[tab], count = '';
+  if (tab === 'replies' && loadState === 'ready') {
+    const cat = CATEGORIES.find(c => c.id === catId);
+    const total = CATEGORIES.reduce((n, c) => n + c.replies.length, 0);
+    count = CATEGORIES.length + ' 個類別 · ' + total + ' 則範本';
+    if (q) {
+      const found = document.querySelectorAll('#app .reply-card').length;
+      title = '搜尋結果';
+      count = found ? '找到 ' + found + ' 則' : '';
+    } else if (cat) {
+      title = cleanName(cat.name);
+    }
   }
-
-  // FAB 只在 replies 分頁且 editMode 開啟時顯示
-  updateFabVisibility();
+  document.getElementById('topbarTitle').textContent = title;
+  document.getElementById('topbarCount').textContent = count;
 }
 
 // ══════════════════════════════════════
-// ADMIN UNLOCK
+// 未儲存內容保護
 // ══════════════════════════════════════
-let adminUnlocked = false;
-function enterAdmin() {
-  if (!adminUnlocked) {
-    adminUnlocked = true;
-    document.getElementById('adminSideItem').setAttribute('data-tab', 'admin');
-    document.getElementById('adminSideItem').style.color = 'rgba(255,255,255,.55)';
+const normText = t => String(t || '').replace(/\r\n?/g, '\n').trim();
+
+function isCardDirty(card) {
+  const { origTitle, origBody } = card.querySelector('.reply-inline-edit').dataset;
+  return normText(card.querySelector('.inline-edit-title-input').value) !== normText(origTitle)
+      || normText(card.querySelector('.inline-edit-body-textarea').value) !== normText(origBody);
+}
+function hasUnsavedEdit(root = document) {
+  return [...root.querySelectorAll('.reply-card.editing')].some(isCardDirty);
+}
+function wouldLoseEdit(route) {
+  return route.tab === 'replies' && routeKey(route) !== renderedKey
+    && hasUnsavedEdit(document.getElementById('app'));
+}
+
+let discardHandlers = null;
+function askDiscard(onDiscard, onKeep) {
+  discardHandlers = { onDiscard, onKeep, focusBack: document.activeElement };
+  document.getElementById('discardOverlay').classList.add('open');
+  document.getElementById('discardKeepBtn').focus();
+}
+function answerDiscard(discard) {
+  const { onDiscard, onKeep, focusBack } = discardHandlers || {};
+  discardHandlers = null;
+  document.getElementById('discardOverlay').classList.remove('open');
+  if (discard) { onDiscard?.(); return; }
+  onKeep?.();
+  focusBack?.focus();
+}
+
+// 表單彈窗：開啟時記下初始內容，關閉前比對有沒有改過
+let modalSnapshot = '';
+function modalContent(id) {
+  const fields = [...document.querySelectorAll('#' + id + ' :is(input, select, textarea)')].map(el => el.value);
+  return JSON.stringify(id === 'storyModal' ? [fields, currentModalTags] : fields);
+}
+function openFormModal(id) {
+  document.getElementById(id).classList.add('open');
+  modalSnapshot = modalContent(id);
+}
+function requestClose(id) {
+  if (id === 'discardOverlay') { answerDiscard(false); return; }
+  const el = document.getElementById(id);
+  if (el.dataset.saving) return;
+  const close = () => el.classList.remove('open');
+  if (id !== 'confirmOverlay' && modalContent(id) !== modalSnapshot) askDiscard(close);
+  else close();
+}
+
+window.addEventListener('beforeunload', e => {
+  const form = document.querySelector(':is(#annModal, #replyModal, #storyModal).open');
+  if (hasUnsavedEdit() || (form && modalContent(form.id) !== modalSnapshot)) {
+    e.preventDefault();
+    e.returnValue = ''; // 舊版瀏覽器需要
   }
-  switchTab('admin');
-}
+});
 
 // ══════════════════════════════════════
-// PHASE 2: EDIT MODE TOGGLE
+// 編輯模式（預設關閉，記住每個人的選擇）
 // ══════════════════════════════════════
-let editModeUnlocked = true; // 預設開啟編輯模式
+let editModeUnlocked = localStorage.getItem('editMode') === '1';
 
-function updateFabVisibility() {
-  const fab = document.getElementById('replyFab');
-  if (!fab) return;
-  const shouldShow = editModeUnlocked && activeTab === 'replies';
-  fab.classList.toggle('visible', shouldShow);
+function updateEditUI() {
+  document.body.classList.toggle('edit-mode', editModeUnlocked);
+  const toggle = document.getElementById('editToggle');
+  toggle.classList.toggle('visible', activeTab !== 'admin');
+  toggle.setAttribute('aria-checked', editModeUnlocked);
+  document.getElementById('replyFab').classList.toggle('visible', editModeUnlocked && activeTab === 'replies');
 }
 
-function applyDefaultEditMode() {
-  if (editModeUnlocked) {
-    document.body.classList.add('edit-mode');
-    const banner = document.getElementById('editModeBanner');
-    if (banner) banner.classList.add('visible');
-  }
-  updateFabVisibility();
-}
-
-// 穩健的初始化：如果 DOM 還在解析就等 ready，否則立刻執行
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', applyDefaultEditMode);
-} else {
-  applyDefaultEditMode();
+function setEditMode(on) {
+  editModeUnlocked = on;
+  localStorage.setItem('editMode', on ? '1' : '0');
+  if (!on) document.querySelectorAll('.reply-card.editing').forEach(cancelInlineEdit);
+  updateEditUI();
 }
 
 function toggleEditMode() {
-  editModeUnlocked = !editModeUnlocked;
-  document.body.classList.toggle('edit-mode', editModeUnlocked);
-  const banner = document.getElementById('editModeBanner');
-  if (editModeUnlocked) {
-    banner.classList.add('visible');
-    showToast('✏️ 編輯模式已解鎖');
-  } else {
-    banner.classList.remove('visible');
-    // 收合所有正在編輯的卡片
-    document.querySelectorAll('.reply-card.editing').forEach(card => cancelInlineEdit(card));
-    showToast('🔒 編輯模式已關閉');
-  }
-  updateFabVisibility();
+  if (editModeUnlocked && hasUnsavedEdit()) askDiscard(() => setEditMode(false));
+  else setEditMode(!editModeUnlocked);
 }
 
 // ══════════════════════════════════════
@@ -1820,8 +1982,9 @@ async function saveInlineEdit(card) {
     card.classList.remove('editing');
     // 保持展開狀態，讓使用者確認結果
   } catch(e) {
-    showToast('⚠️ 儲存失敗：' + e.message, true);
     // 保持編輯態，不清空使用者輸入
+    showToast('⚠️ 儲存失敗，內容還在，請再試一次：' + e.message, true);
+  } finally {
     if (saveBtn) {
       saveBtn.disabled = false;
       saveBtn.innerHTML = '<span class="material-symbols-outlined">save</span>儲存';
@@ -1835,14 +1998,15 @@ async function saveInlineEdit(card) {
 document.addEventListener('keydown', e => {
   // 找到焦點所在的 .reply-card.editing
   const editingCard = document.activeElement?.closest?.('.reply-card.editing');
-  if (!editingCard) return;
+  if (!editingCard || e.isComposing) return; // 注音選字中的 Esc／Enter 不處理
 
   if (e.key === 'Enter' && e.ctrlKey) {
     e.preventDefault();
     saveInlineEdit(editingCard);
   } else if (e.key === 'Escape') {
     e.preventDefault();
-    cancelInlineEdit(editingCard);
+    if (isCardDirty(editingCard)) askDiscard(() => cancelInlineEdit(editingCard));
+    else cancelInlineEdit(editingCard);
   }
 });
 
@@ -1851,22 +2015,26 @@ document.addEventListener('keydown', e => {
 // ══════════════════════════════════════
 // UTILS
 // ══════════════════════════════════════
-let currentCatId = null, searchQuery = '';
-function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+// 放進 onclick="fn(...)" 的字串參數
+function jsArg(s) { return esc(JSON.stringify(String(s))); }
+// q 可以是單一關鍵字或多個關鍵字
 function hl(text, q) {
-  if (!q) return esc(text);
-  return esc(text).replace(new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'), m => `<mark>${m}</mark>`);
+  const terms = [].concat(q || []).filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!terms.length) return esc(text);
+  const re = new RegExp('(' + terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|') + ')', 'gi');
+  return String(text).split(re).map((part, i) => i % 2 ? `<mark>${esc(part)}</mark>` : esc(part)).join('');
 }
 function emoji(name) { return name.split(' ')[0]; }
 function cleanName(name) { return name.replace(/^.+?\s/,''); }
-function setTopbarTitle(t) { document.getElementById('topbarTitle').textContent = t; }
 
 // ══════════════════════════════════════
 // CATEGORY GRID
 // ══════════════════════════════════════
 function renderHome() {
-  currentCatId = null;
-  updateTopbarCount();
   const app = document.getElementById('app');
   app.innerHTML = `
     <div id="pinnedWrap" class="pinned-wrap" style="display:none">
@@ -1891,7 +2059,7 @@ function renderHome() {
 function catCardHTML(cat, i) {
   const delay = ['d1','d2','d3','d4','d5','d6','d7','d8'][i] || '';
   return `
-  <div class="cat-card fade-up ${delay}" onclick="renderCategory('${cat.id}')">
+  <div class="cat-card fade-up ${delay}" onclick="navigate({ catId: '${cat.id}' })">
     <span class="cat-card-emoji">${emoji(cat.name)}</span>
     <div class="cat-card-name">${esc(cleanName(cat.name))}</div>
     <div class="cat-card-desc">${esc(cat.description)}</div>
@@ -1908,13 +2076,8 @@ function catCardHTML(cat, i) {
 function renderCategory(catId) {
   const cat = CATEGORIES.find(c => c.id === catId);
   if (!cat) return;
-  currentCatId = catId; searchQuery = '';
-  document.getElementById('searchInput').value = '';
-  document.getElementById('searchClear').classList.remove('visible');
-  setTopbarTitle(cleanName(cat.name));
-
   document.getElementById('app').innerHTML = `
-    <button class="section-head-back fade-up" onclick="renderHome()">
+    <button class="section-head-back fade-up" onclick="navigate({})">
       <span class="material-symbols-outlined">arrow_back</span>返回類別
     </button>
     <div class="cat-header fade-up d1">
@@ -1934,8 +2097,8 @@ function renderCategory(catId) {
 // REPLY CARD (Phase 1: 緊湊列表)
 // ══════════════════════════════════════
 
-// 取前 N 字預覽（保留 emoji，避免截斷 emoji)
-function previewText(body, maxLen = 35) {
+// 預覽文字：實際顯示長度由 CSS 依欄寬截斷，這裡只設上限（保留 emoji，避免截斷 emoji）
+function previewText(body, maxLen = 120) {
   const s = body.replace(/\n/g, ' ').trim();
   if ([...s].length <= maxLen) return s;
   return [...s].slice(0, maxLen).join('') + '…';
@@ -1958,7 +2121,7 @@ function replyCardHTML(r, q, i, showPin = true) {
   <div class="${cardClass}" data-reply-id="${esc(r.id)}">
     <!-- 摺疊列：點擊展開/收合 -->
     <div class="reply-row" onclick="toggleExpand(this.closest('.reply-card'))">
-      <span class="reply-card-tag">${esc(r.title)}</span>
+      <span class="reply-card-tag">${hl(r.title, q)}</span>
       <span class="reply-preview">${preview}</span>
       <div class="reply-row-actions" onclick="event.stopPropagation()">
         ${pinBtn}
@@ -2010,88 +2173,216 @@ function toggleExpand(card) {
   card.classList.toggle('expanded');
 }
 
-function draftCopyReply(btn) {
-  const text = btn.dataset.body || btn.getAttribute('data-body') || '';
-  const done = () => {
-    const orig = btn.innerHTML;
-    btn.innerHTML = '<span class="material-symbols-outlined" style="font-size:14px;font-variation-settings:\'FILL\' 1">check_circle</span>已複製！';
-    setTimeout(() => { btn.innerHTML = orig; }, 2000);
-  };
-  navigator.clipboard ? navigator.clipboard.writeText(text).then(done).catch(done)
-    : (() => { const ta = Object.assign(document.createElement('textarea'), {value:text,style:'position:fixed;opacity:0'}); document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); })();
+// 回傳是否真的複製成功
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch(e) { /* 瀏覽器不支援或拒絕存取，改用舊方法 */ }
+  const ta = Object.assign(document.createElement('textarea'), { value: text, style: 'position:fixed;opacity:0' });
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch(e) { /* ok 維持 false */ }
+  ta.remove();
+  return ok;
 }
-function copyReply(btn) {
-  const text = btn.dataset.body || btn.getAttribute('data-body') || '';
-  const done = () => {
-    btn.classList.add('copied');
-    btn.innerHTML = '<span class="material-symbols-outlined" style="font-variation-settings:\'FILL\' 1">check_circle</span>已複製！';
-    setTimeout(() => {
-      btn.classList.remove('copied');
-      btn.innerHTML = '<span class="material-symbols-outlined">content_copy</span>複製此回覆';
-    }, 2000);
-  };
-  navigator.clipboard ? navigator.clipboard.writeText(text).then(done).catch(done)
-    : (() => { const ta = Object.assign(document.createElement('textarea'), {value:text,style:'position:fixed;opacity:0'}); document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); })();
+
+function flashCopied(btn) {
+  if (!btn._label) btn._label = btn.innerHTML;
+  clearTimeout(btn._timer);
+  btn.classList.add('copied');
+  btn.innerHTML = '<span class="material-symbols-outlined" style="font-variation-settings:\'FILL\' 1">check_circle</span>已複製';
+  btn._timer = setTimeout(() => {
+    btn.classList.remove('copied');
+    btn.innerHTML = btn._label;
+  }, 2000);
+}
+
+// 自動複製失敗時選取全文，讓使用者自己按快捷鍵
+function selectForManualCopy(el) {
+  getSelection().selectAllChildren(el);
+  el.scrollIntoView({ block: 'nearest' });
+  const key = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘C' : 'Ctrl+C';
+  showToast(`⚠️ 無法自動複製，已選取全文，請按 ${key}`, true);
+}
+
+async function copyReply(btn) {
+  if (await copyText(btn.dataset.body)) { flashCopied(btn); return; }
+  const card = btn.closest('.reply-card');
+  if (card.classList.contains('editing')) { showToast('⚠️ 複製失敗，請先儲存或取消編輯再試', true); return; }
+  card.classList.add('expanded');
+  selectForManualCopy(card.querySelector('.reply-card-body'));
+}
+
+async function draftCopyReply(btn) {
+  if (await copyText(btn.dataset.body)) flashCopied(btn);
+  else selectForManualCopy(btn.closest('.ai-draft-card').querySelector('.ai-draft-body'));
 }
 
 // ══════════════════════════════════════
 // SEARCH
 // ══════════════════════════════════════
-document.getElementById('searchInput').addEventListener('input', (e) => {
-  searchQuery = e.target.value.trim();
-  document.getElementById('searchClear').classList.toggle('visible', !!searchQuery);
-  searchQuery ? renderSearch(searchQuery) : (() => { renderHome(); updateTopbarCount(); })();
-});
+// 用戶的說法 → 範本的用字。想讓某個說法找得到範本，加進對應的 say 即可。
+// say：留言裡出現這些字；find：就去找標題、類別名稱或類別說明含有這些字的範本
+const SYNONYMS = [
+  { say: ['台滿','滿了','很滿','爆滿','全滿','滿出來','滿袋','滿倉','清運','來清','沒清','清空','來收','換袋'], find: ['滿倉','滿袋','清運','換袋'] },
+  { say: ['故障','壞掉','壞了','當機','沒反應','不能用','不能投','無法使用','修好','修理','維修','黑屏','已關閉','暫停服務'], find: ['維修','故障','壞掉','機台異常'] },
+  { say: ['白跑','顯示可投','不準','跟實際','跟現場'], find: ['狀態不符','即時狀態'] },
+  { say: ['吃瓶','退瓶','退回','退出來','吐出來','投不進','塞不進','不收','卡住','卡瓶'], find: ['退回','退瓶'] },
+  { say: ['怎麼投','怎麼使用','怎麼操作','不會用','如何使用','如何操作','教學'], find: ['操作方式','使用操作'] },
+  { say: ['電池'], find: ['電池'] },
+  { say: ['登不進','登不入','登入','登錄','進不去'], find: ['登入'] },
+  { say: ['帳號'], find: ['帳號'] },
+  { say: ['驗證碼','簡訊'], find: ['驗證碼'] },
+  { say: ['打不開','閃退','開不了','跑不動','載入','當掉','轉圈'], find: ['載入','快取'] },
+  { say: ['忘記密碼','改密碼','換手機','換號碼','換電話','改資料'], find: ['修改資料'] },
+  { say: ['入帳','沒進來','沒有進來','沒收到點','沒拿到點','沒有點','沒點數','沒給點','少點','點少','點數少','不見','補點'], find: ['入帳','點數不見'] },
+  { say: ['多少點','幾點','怎麼算','過期','效期'], find: ['點數計算'] },
+  { say: ['怎麼換','換什麼','兌換','換東西','優惠券','折價券','票券'], find: ['兌換','優惠券'] },
+  { say: ['哪些店','哪裡用','哪裡可以用','哪裡換','商家','店家'], find: ['商家'] },
+  { say: ['設點','設站','增設','加設','附近沒有','設一台','裝一台','放一台','多設'], find: ['設站','設點'] },
+  { say: ['合作','洽談','加盟','租賃','認養'], find: ['合作'] },
+  { say: ['瓶蓋','蓋子'], find: ['瓶蓋'] },
+  { say: ['膠膜','標籤','包膜'], find: ['膠膜'] },
+  { say: ['可以回收','能回收','不能回收','可不可以回收','收不收','鐵罐','紙杯','玻璃'], find: ['可回收','可以回收'] },
+  { say: ['態度','很差','很爛','太爛','失望','生氣','誇張','客訴','投訴','抱怨','不滿','傻眼'], find: ['抱怨','不滿','負面'] },
+  { say: ['沒人回','沒回覆','不回','等很久','等好久','等太久','沒人理','已讀'], find: ['客服回覆'] },
+  { say: ['停權','被鎖','警告','封鎖','被封'], find: ['停權'] },
+  { say: ['好棒','很棒','喜歡','加油','推薦'], find: ['正面'] },
+];
+
+// 先列每個詞都有出現的範本，再列意思相近的；分數越高越前面
+function searchReplies(query) {
+  const text = query.toLowerCase();
+  const words = text.split(/[\s,，.。!！?？、~～;；:：()（）「」【】"'…]+/).filter(Boolean);
+  const compact = text.replace(/\s+/g, ''); // 「機台 滿」也要對得上「台滿」
+  const finds = SYNONYMS.filter(s => s.say.some(w => compact.includes(w))).map(s => s.find);
+  const hits = [];
+  if (words.length) CATEGORIES.forEach(cat => {
+    const catText = (cat.name + ' ' + cat.description).toLowerCase();
+    cat.replies.forEach(reply => {
+      const title = String(reply.title).toLowerCase(), body = String(reply.body).toLowerCase();
+      const literal = words.map(w => title.includes(w) ? 10 : catText.includes(w) ? 6 : body.includes(w) ? 3 : 0);
+      const exact = literal.every(Boolean);
+      let score = exact ? 100 + literal.reduce((a, b) => a + b, 0) : 0;
+      finds.forEach(find => {
+        if (find.some(f => title.includes(f))) score += 4;
+        if (find.some(f => catText.includes(f))) score += 2;
+      });
+      // 沒有全中時，出現在標題或類別的詞仍算相近
+      if (!exact) words.forEach((w, i) => { if (w.length > 1 && literal[i] >= 6) score += literal[i] / 2; });
+      if (score) hits.push({ cat, reply, score, exact });
+    });
+  });
+  if (!hits.length) return searchByFragments(words);
+  hits.sort((a, b) => b.score - a.score);
+  return { hits, terms: [...new Set([...words, ...finds.flat()])] };
+}
+
+// 後備：把整句拆成兩字一組比對，越少範本出現的字詞分數越高，只取最接近的幾則
+const COMMON_WORDS = new Set(['我們','你們','您們','他們','可以','什麼','怎麼','請問','沒有','有沒','為什','一直','一個','這個','那個','還是','就是','不是','是不','如果','已經','時候','現在','想要','需要','知道','謝謝','你好','您好','ec','co','oc']);
+function searchByFragments(words) {
+  const parts = [...new Set(words.flatMap(w => [...w].slice(1).map((c, i) => [...w][i] + c)))]
+    .filter(p => !COMMON_WORDS.has(p));
+  const docs = CATEGORIES.flatMap(cat => cat.replies.map(reply => ({
+    cat, reply,
+    title: String(reply.title).toLowerCase(),
+    all: [cat.name, cat.description, reply.title, reply.body].join(' ').toLowerCase()
+  })));
+  const terms = [];
+  const scores = new Map();
+  parts.forEach(p => {
+    const found = docs.filter(d => d.all.includes(p));
+    if (!found.length || found.length > docs.length / 3) return; // 到處都有的字詞沒有鑑別力
+    terms.push(p);
+    const weight = Math.log(docs.length / found.length);
+    found.forEach(d => scores.set(d, (scores.get(d) || 0) + weight * (d.title.includes(p) ? 2 : 1)));
+  });
+  const best = Math.max(0, ...scores.values());
+  const hits = [...scores].filter(([, score]) => score >= best / 2)
+    .sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([{ cat, reply }, score]) => ({ cat, reply, score, exact: false }));
+  return { hits, terms, unsure: true };
+}
+
+const searchInput = document.getElementById('searchInput');
+// 注音／拼音選字過程不搜尋，選完字才更新結果
+searchInput.addEventListener('input', e => { if (!e.isComposing) runSearch(searchInput.value); });
+searchInput.addEventListener('compositionend', () => runSearch(searchInput.value));
+
+function runSearch(value) {
+  const q = value.trim();
+  document.getElementById('searchClear').classList.toggle('visible', !!value);
+  if (q === current.route.q) return;
+  // 整段搜尋只留一筆瀏覽紀錄，按一次上一頁就回到搜尋前
+  navigate({ q, catId: current.route.catId }, { replace: !!current.route.q });
+}
+
+function syncSearchInput(q) {
+  if (searchInput.value.trim() !== q) searchInput.value = q;
+  document.getElementById('searchClear').classList.toggle('visible', !!searchInput.value);
+}
 
 function clearSearch() {
-  searchQuery = '';
-  document.getElementById('searchInput').value = '';
-  document.getElementById('searchClear').classList.remove('visible');
-  renderHome(); updateTopbarCount();
-  document.getElementById('searchInput').focus();
+  searchInput.value = '';
+  runSearch('');
+  if (!discardHandlers) searchInput.focus();
 }
 
 function quickSearch(kw) {
-  searchQuery = kw;
-  document.getElementById('searchInput').value = kw;
-  document.getElementById('searchClear').classList.add('visible');
-  renderSearch(kw);
+  searchInput.value = kw;
+  runSearch(kw);
+}
+
+function askAIFromSearch() {
+  const text = current.route.q;
+  navigate({ tab: 'ai' });
+  document.getElementById('aiInput').value = text;
+  classifyMessage();
 }
 
 function renderSearch(query) {
-  const q = query.toLowerCase();
-  const results = CATEGORIES.map(cat => {
-    const catMatch = cat.name.toLowerCase().includes(q) || cat.description.toLowerCase().includes(q);
-    const replies = catMatch ? cat.replies : cat.replies.filter(r => r.title.toLowerCase().includes(q) || r.body.toLowerCase().includes(q));
-    return replies.length ? { cat, replies } : null;
-  }).filter(Boolean);
-
-  setTopbarTitle('搜尋結果');
-  document.getElementById('topbarCount').textContent = results.length ? '找到 ' + results.length + ' 個類別' : '';
+  const { hits, terms, unsure } = searchReplies(query);
   const app = document.getElementById('app');
+  const aiBtn = label => `
+    <button class="search-ai-btn" onclick="askAIFromSearch()">
+      <span class="material-symbols-outlined">auto_awesome</span>${label}
+    </button>`;
 
-  if (!results.length) {
+  if (!hits.length) {
     app.innerHTML = `
-      <div class="loading-wrap fade-up">
+      <div class="loading-wrap">
         <span class="material-symbols-outlined empty-icon">search_off</span>
         <div style="font-size:13px;font-weight:700;color:var(--blue)">找不到「${esc(query)}」的相關回覆</div>
-        <div class="empty-text">請嘗試其他關鍵字</div>
+        <div class="empty-text">換個關鍵字，或交給 AI 判斷類別並產生草稿</div>
+        ${aiBtn('用 AI 分析這則留言')}
       </div>`;
     return;
   }
 
-  app.innerHTML = results.map((item, gi) => `
-    <div class="search-group fade-up" id="sg-${gi}">
-      <button class="search-group-head" onclick="document.getElementById('sg-${gi}').classList.toggle('open')">
-        <span class="search-group-emoji">${emoji(item.cat.name)}</span>
-        <span class="search-group-name">${hl(cleanName(item.cat.name), query)}</span>
-        <span class="search-group-count">${item.replies.length} 則</span>
-        <span class="material-symbols-outlined search-group-arrow">expand_more</span>
-      </button>
-      <div class="search-group-body reply-list">
-        ${item.replies.map((r, i) => replyCardHTML(r, query, i)).join('')}
-      </div>
-    </div>`).join('');
+  // 依分數分組：最相關的類別排最前面
+  const groups = new Map();
+  hits.forEach(h => groups.set(h.cat, [...(groups.get(h.cat) || []), h.reply]));
+
+  app.innerHTML = `
+    <div class="search-results">
+      ${unsure ? aiBtn('不確定哪則適合，用 AI 分析這則留言') + '<div class="search-note" style="margin-top:14px">以下只是用字相近，使用前請確認內容是否符合</div>'
+        : hits[0].exact ? '' : '<div class="search-note">沒有完全符合的範本，以下是意思相近的回覆</div>'}
+      ${[...groups].map(([cat, replies]) => `
+      <div class="search-group open">
+        <button class="search-group-head" onclick="this.parentElement.classList.toggle('open')">
+          <span class="search-group-emoji">${emoji(cat.name)}</span>
+          <span class="search-group-name">${hl(cleanName(cat.name), terms)}</span>
+          <span class="search-group-count">${replies.length} 則</span>
+          <span class="material-symbols-outlined search-group-arrow">expand_more</span>
+        </button>
+        <div class="search-group-body reply-list">
+          ${replies.map((r, i) => replyCardHTML(r, terms, i)).join('')}
+        </div>
+      </div>`).join('')}
+      ${unsure ? '' : aiBtn('沒看到合適的？用 AI 分析這則留言')}
+    </div>`;
 }
 
 // ══════════════════════════════════════
@@ -2105,7 +2396,7 @@ function saveLookerUrl() {
     showToast('請輸入有效的 Looker Studio 網址', true); return;
   }
   localStorage.setItem('lookerUrl', url);
-  document.getElementById('lookerFrame').src = url;
+  setLookerFrame(url);
   showToast('✅ 報表網址已更新');
 }
 
@@ -2117,6 +2408,12 @@ let aiResultCatId = null;
 async function classifyMessage() {
   const input = document.getElementById('aiInput').value.trim();
   if (!input) { showToast('請輸入用戶留言', true); return; }
+  const oldReplies = document.getElementById('aiReplies');
+  if (hasUnsavedEdit(oldReplies)) {
+    askDiscard(() => { oldReplies.innerHTML = ''; classifyMessage(); });
+    return;
+  }
+  oldReplies.innerHTML = '';
 
   document.getElementById('aiResult').style.display = 'none';
   document.getElementById('aiError').style.display = 'none';
@@ -2193,12 +2490,12 @@ async function classifyMessage() {
 
 function viewAllFromAI() {
   if (!aiResultCatId) return;
-  switchTab('replies');
-  renderCategory(aiResultCatId);
+  navigate({ catId: aiResultCatId });
 }
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Enter' && e.ctrlKey && activeTab === 'ai') classifyMessage();
+  // 在 AI 結果裡編輯範本時，Ctrl+Enter 是儲存，不重新分析
+  if (e.key === 'Enter' && e.ctrlKey && activeTab === 'ai' && !e.defaultPrevented) classifyMessage();
 });
 
 // ══════════════════════════════════════
@@ -2232,8 +2529,8 @@ function togglePin(e, replyId) {
     btn.title = isPinned ? '取消釘選' : '釘選';
     card.classList.toggle('is-pinned', isPinned);
   });
-  // 若在首頁，重新渲染釘選區
-  if (!currentCatId && !searchQuery) renderPinnedSection();
+  // 若在首頁，重新渲染釘選區（有未儲存的編輯時先不動）
+  if (renderedKey === 'home' && !hasUnsavedEdit(document.getElementById('app'))) renderPinnedSection();
 }
 
 function renderPinnedSection() {
@@ -2295,7 +2592,7 @@ function openAnnModal() {
   document.getElementById('annModalTitle').textContent = '新增公告';
   document.getElementById('annDate').value = new Date().toISOString().slice(0,10);
   document.getElementById('annBody').value = '';
-  document.getElementById('annModal').classList.add('open');
+  openFormModal('annModal');
 }
 
 function openEditAnnModal(idx) {
@@ -2304,7 +2601,7 @@ function openEditAnnModal(idx) {
   document.getElementById('annModalTitle').textContent = '編輯公告';
   document.getElementById('annDate').value = a.date ? a.date.replace(/\//g,'-') : '';
   document.getElementById('annBody').value = a.body || '';
-  document.getElementById('annModal').classList.add('open');
+  openFormModal('annModal');
 }
 
 function closeAnnModal() { document.getElementById('annModal').classList.remove('open'); }
@@ -2430,12 +2727,12 @@ function openAddModal(preferCatId) {
   buildCatOptions(document.getElementById('modalCat'), targetCatId);
   document.getElementById('modalTitleInput').value = '';
   document.getElementById('modalBody').value = '';
-  document.getElementById('replyModal').classList.add('open');
+  openFormModal('replyModal');
 }
 
 // FAB 點擊：帶入目前瀏覽分類作為預設
 function openAddModalFromFab() {
-  openAddModal(currentCatId || null);
+  openAddModal(current.route.catId);
 }
 function openEditModal(catId, idx) {
   editCatId = catId; editIdx = idx;
@@ -2444,7 +2741,7 @@ function openEditModal(catId, idx) {
   buildCatOptions(document.getElementById('modalCat'), catId);
   document.getElementById('modalTitleInput').value = r.title;
   document.getElementById('modalBody').value = r.body;
-  document.getElementById('replyModal').classList.add('open');
+  openFormModal('replyModal');
 }
 function closeModal() { document.getElementById('replyModal').classList.remove('open'); }
 
@@ -2456,29 +2753,41 @@ async function saveReply() {
   if (!body) { showToast('請填寫回覆內文', true); return; }
 
   const cat = CATEGORIES.find(c => c.id === catId);
-  let replyObj;
-  if (editIdx !== null && editCatId !== null) {
-    const old = CATEGORIES.find(c => c.id === editCatId);
-    const [r] = old.replies.splice(editIdx, 1);
-    replyObj = { id: r.id, title, body };
-    cat.replies.push(replyObj);
-  } else {
-    replyObj = { id: `reply-${catId.replace('cat-','')}-${Date.now().toString().slice(-4)}`, title, body };
-    cat.replies.push(replyObj);
+  const isEdit = editIdx !== null && editCatId !== null;
+  const oldCat = isEdit ? CATEGORIES.find(c => c.id === editCatId) : null;
+  const oldIdx = editIdx;
+  const id = isEdit ? oldCat.replies[oldIdx].id : `reply-${catId.replace('cat-','')}-${Date.now().toString().slice(-4)}`;
+  const replyObj = { id, title, body };
+
+  // 確認寫入成功才關閉彈窗並更新畫面；失敗時保留輸入內容
+  const modal = document.getElementById('replyModal');
+  const saveBtn = document.getElementById('replySaveBtn');
+  const saveLabel = saveBtn.innerHTML;
+  modal.dataset.saving = '1';
+  saveBtn.disabled = true;
+  saveBtn.innerHTML = '<span class="material-symbols-outlined spin-icon">autorenew</span>儲存中…';
+  try {
+    await upsertReply(catId, replyObj);
+  } catch(e) {
+    showToast('⚠️ 儲存失敗，內容還在，請再試一次：' + e.message, true);
+    return;
+  } finally {
+    delete modal.dataset.saving;
+    saveBtn.disabled = false;
+    saveBtn.innerHTML = saveLabel;
   }
 
+  if (oldCat === cat) {
+    cat.replies[oldIdx] = replyObj;
+  } else {
+    if (isEdit) oldCat.replies.splice(oldIdx, 1);
+    cat.replies.push(replyObj);
+  }
   closeModal();
-  if (currentCatId === catId) renderCategory(catId);
   buildCatOptions(document.getElementById('adminCatSelect'), catId);
-  document.getElementById('adminCatSelect').value = catId;
-  renderAdminList(); showToast('儲存中…');
-
-  try {
-    const res = await fetch(SHEETS_API, { method:'POST', body: JSON.stringify({action:'upsert', category_id:catId, reply:replyObj}) });
-    const data = await res.json();
-    if (data && data.error) throw new Error(data.error);
-    showToast(editIdx !== null ? '✅ 回覆已更新並儲存' : '✅ 回覆已新增並儲存');
-  } catch(e) { showToast('⚠️ 儲存失敗：' + e.message, true); }
+  renderAdminList();
+  if (activeTab === 'replies') applyRoute();
+  showToast(isEdit ? '✅ 回覆已更新並儲存' : '✅ 回覆已新增並儲存');
 }
 
 // Delete
@@ -2518,13 +2827,14 @@ async function syncReorder(catId) {
 // ══════════════════════════════════════
 let STORIES = [];
 let storiesLoaded = false;
-let storyUnlocked = false;
+let storiesLoading = false;
 let activeStoryTag = '全部';
 let storySearch = '';
 const DEFAULT_STORY_TAGS = ['功能建議', '使用分享', '小朋友故事'];
 
 async function loadStories() {
-  if (storiesLoaded) return;
+  if (storiesLoaded || storiesLoading) return;
+  storiesLoading = true;
   const list = document.getElementById('storyList');
   list.innerHTML = '<div class="loading-wrap"><div class="spinner"></div><div class="empty-text">載入故事中…</div></div>';
   try {
@@ -2539,6 +2849,8 @@ async function loadStories() {
         <div style="font-size:14px;font-weight:700;color:var(--blue)">無法載入故事</div>
         <div class="empty-text">可能後端尚未支援或網路錯誤</div>
       </div>`;
+  } finally {
+    storiesLoading = false;
   }
 }
 
@@ -2579,7 +2891,7 @@ function storyCardHTML(s, i) {
   
   const tagsHtml = (s.tags || []).map(t => `<span class="story-tag-chip">${esc(t)}</span>`).join('');
   const manageHtml = `
-    <div class="story-manage-actions ${storyUnlocked ? 'visible' : ''}">
+    <div class="story-manage-actions">
       <button class="edit-btn" onclick="openEditStoryModal('${esc(s.id)}')">
         <span class="material-symbols-outlined">edit</span>編輯
       </button>
@@ -2627,18 +2939,11 @@ function toggleStoryExpand(id, btn) {
   }
 }
 
-function copyStoryBody(btn) {
-  const text = btn.dataset.body || btn.getAttribute('data-body') || '';
-  const done = () => {
-    btn.classList.add('copied');
-    btn.innerHTML = '<span class="material-symbols-outlined" style="font-variation-settings:\'FILL\' 1">check_circle</span>已複製！';
-    setTimeout(() => {
-      btn.classList.remove('copied');
-      btn.innerHTML = '<span class="material-symbols-outlined">content_copy</span>複製內文';
-    }, 2000);
-  };
-  navigator.clipboard ? navigator.clipboard.writeText(text).then(done).catch(done)
-    : (() => { const ta = Object.assign(document.createElement('textarea'), {value:text,style:'position:fixed;opacity:0'}); document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); done(); })();
+async function copyStoryBody(btn) {
+  if (await copyText(btn.dataset.body)) { flashCopied(btn); return; }
+  const card = btn.closest('.story-card');
+  if (card.querySelector('.story-body.clamped')) toggleStoryExpand(card.dataset.storyId, card.querySelector('.story-expand-btn'));
+  selectForManualCopy(card.querySelector('.story-body'));
 }
 
 function buildStoryFilterChips() {
@@ -2649,7 +2954,7 @@ function buildStoryFilterChips() {
   
   let html = `<button class="story-filter-chip ${activeStoryTag === '全部' ? 'active' : ''}" onclick="filterStoryByTag('全部')">全部</button>`;
   sorted.forEach(t => {
-    html += `<button class="story-filter-chip ${activeStoryTag === t ? 'active' : ''}" onclick="filterStoryByTag('${esc(t)}')">${esc(t)}</button>`;
+    html += `<button class="story-filter-chip ${activeStoryTag === t ? 'active' : ''}" onclick="filterStoryByTag(${jsArg(t)})">${esc(t)}</button>`;
   });
   bar.innerHTML = html;
 }
@@ -2662,17 +2967,6 @@ function filterStoryByTag(tag) {
 function handleStorySearch() {
   storySearch = document.getElementById('storySearchInput').value.trim();
   renderStories();
-}
-
-function enterStoryManage() {
-  if (activeTab !== 'stories') return;
-  if (!storyUnlocked) {
-    storyUnlocked = true;
-    document.getElementById('storyUnlockBar').classList.add('visible');
-    document.getElementById('storyAddBtn').classList.add('visible');
-    document.querySelectorAll('.story-manage-actions').forEach(el => el.classList.add('visible'));
-    showToast('✏️ 故事管理模式已解鎖');
-  }
 }
 
 // ── CRUD Modal ──
@@ -2690,7 +2984,7 @@ function openAddStoryModal() {
   document.getElementById('storyModalOtherName').value = '';
   document.getElementById('storyOtherNameWrap').classList.remove('visible');
   renderModalTags([]);
-  document.getElementById('storyModal').classList.add('open');
+  openFormModal('storyModal');
 }
 
 // 固定平台清單（用於判斷是否為自訂名稱）
@@ -2727,7 +3021,7 @@ function openEditStoryModal(id) {
     document.getElementById('storyOtherNameWrap').classList.remove('visible');
   }
 
-  document.getElementById('storyModal').classList.add('open');
+  openFormModal('storyModal');
 }
 
 // 平台下拉 onChange：顯示/隱藏自訂名稱輸入框
@@ -2769,14 +3063,14 @@ function renderModalTags(tags) {
   const row = document.getElementById('storyModalTagChips');
   row.innerHTML = currentModalTags.map(t => `
     <div class="tag-chip-removable">
-      ${esc(t)} <button onclick="removeStoryTag('${esc(t)}')">×</button>
+      ${esc(t)} <button onclick="removeStoryTag(${jsArg(t)})">×</button>
     </div>
   `).join('');
 
   const presetRow = document.getElementById('storyModalPresetTags');
   presetRow.innerHTML = DEFAULT_STORY_TAGS.map(t => {
     const isSel = currentModalTags.includes(t);
-    return `<button class="tag-preset-btn ${isSel ? 'selected' : ''}" onclick="togglePresetTag('${esc(t)}')">${esc(t)}</button>`;
+    return `<button class="tag-preset-btn ${isSel ? 'selected' : ''}" onclick="togglePresetTag(${jsArg(t)})">${esc(t)}</button>`;
   }).join('');
 }
 
@@ -2895,12 +3189,13 @@ function showToast(msg, isError = false) {
   toastTimer = setTimeout(() => {
     el.style.opacity = '0';
     el.style.transform = 'translateX(-50%) translateY(8px)';
-  }, 2500);
+  }, isError ? 5000 : 2500); // 錯誤訊息需要時間讀完並處理
 }
 
 // ══════════════════════════════════════
 // START
 // ══════════════════════════════════════
+initRouter();
 loadData();
 initLookerUrl();
 </script>
